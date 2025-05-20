@@ -18,6 +18,10 @@ pimcore.settings.redirects = Class.create({
         this.getData();
     },
 
+    canDrop: function (data) {
+        return pimcore.settings.redirects.canDrop(data);
+    },
+
     getData: function () {
         Ext.Ajax.request({
             url: Routing.generate('pimcore_bundle_seo_redirects_statuscodes'),
@@ -97,6 +101,7 @@ pimcore.settings.redirects = Class.create({
                 {name: 'source', allowBlank: false},
                 {name: 'sourceSite'},
                 {name: 'target', allowBlank: false},
+                {name: 'targetType'},
                 {name: 'targetSite'},
                 {name: 'statusCode'},
                 {name: 'priority', type:'int'},
@@ -209,6 +214,12 @@ pimcore.settings.redirects = Class.create({
                     return Ext.util.Format.htmlEncode(value);
                 }
             },
+            {text: t("target_type"), flex: 70, sortable: true, dataIndex: 'targetType', hidden: true, editor: {
+                xtype: 'textfield',
+                id: 'targetTypeEditor',
+                disabled: true,
+                editable: false,
+            }},
             {text: t("status"), flex: 70, sortable: true, dataIndex: 'statusCode', editor: new Ext.form.ComboBox({
                 store: this.statusCodes,
                 displayField: 'display',
@@ -363,7 +374,7 @@ pimcore.settings.redirects = Class.create({
                                     var record = data.records[0];
                                     var data = record.data;
 
-                                    if (in_array(data.type, ["page", "link", "hardlink", "image", "text", "audio", "video", "document"])) {
+                                    if (this.canDrop(data)) {
                                         return Ext.dd.DropZone.prototype.dropAllowed;
                                     }
                                 } catch (e) {
@@ -380,8 +391,9 @@ pimcore.settings.redirects = Class.create({
                                     var record = data.records[0];
                                     var data = record.data;
 
-                                    if (in_array(data.type, ["page", "link", "hardlink", "image", "text", "audio", "video", "document"])) {
+                                    if (this.canDrop(data)) {
                                         Ext.getCmp('targetEditor').setValue(data.path);
+                                        Ext.getCmp('targetTypeEditor').setValue(data.elementType);
 
                                         return true;
                                     }
@@ -617,7 +629,7 @@ pimcore.settings.redirects = Class.create({
                             var record = data.records[0];
                             var data = record.data;
 
-                            if (in_array(data.type, ["page", "link", "hardlink","image", "text", "audio", "video", "document"])) {
+                            if (this.canDrop(data)) {
                                 return Ext.dd.DropZone.prototype.dropAllowed;
                             }
                         } catch (e) {
@@ -633,9 +645,10 @@ pimcore.settings.redirects = Class.create({
                         try {
                             var record = data.records[0];
                             var data = record.data;
-                            if (in_array(data.type, ["page", "link", "hardlink","image", "text", "audio", "video", "document"])) {
+                            if (this.canDrop(data)) {
                                 var rec = this.grid.getStore().getAt(myRowIndex);
                                 rec.set("target", data.path);
+                                rec.set("targetType", data.elementType);
                                 this.updateRows();
                                 return true;
                             }
@@ -750,3 +763,7 @@ pimcore.settings.redirects = Class.create({
         return new Ext.form.ComboBox(config)
     }
 });
+
+pimcore.settings.redirects.canDrop = function (data) {
+    return data.elementType == "object" || in_array(data.type, ["page", "link", "hardlink", "image", "text", "audio", "video", "document"]);
+};
