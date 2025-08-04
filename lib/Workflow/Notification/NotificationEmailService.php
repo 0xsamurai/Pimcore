@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace Pimcore\Workflow\Notification;
 
 use Exception;
+use Pimcore\Event\Workflow\NotificationEmailEvent;
+use Pimcore\Event\WorkflowEvents;
 use Pimcore\Logger;
 use Pimcore\Mail;
 use Pimcore\Model\Asset;
@@ -26,6 +28,7 @@ use Pimcore\Workflow\EventSubscriber\NotificationSubscriber;
 use Pimcore\Workflow\Transition;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Templating\EngineInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Workflow\WorkflowInterface;
 use Symfony\Contracts\Translation\LocaleAwareInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -40,11 +43,18 @@ class NotificationEmailService extends AbstractNotificationService
 
     protected TranslatorInterface $translator;
 
-    public function __construct(EngineInterface $template, RouterInterface $router, TranslatorInterface $translator)
-    {
+    protected EventDispatcherInterface $eventDispatcher;
+
+    public function __construct(
+        EngineInterface $template,
+        RouterInterface $router,
+        TranslatorInterface $translator,
+        EventDispatcherInterface $eventDispatcher
+    ) {
         $this->template = $template;
         $this->translator = $translator;
         $this->router = $router;
+        $this->eventDispatcher = $eventDispatcher;
     }
 
     /**
@@ -63,6 +73,22 @@ class NotificationEmailService extends AbstractNotificationService
     ): void {
         try {
             $recipients = $this->getNotificationUsersByName($users, $roles);
+
+            $event = new NotificationEmailEvent(
+                $users,
+                $roles,
+                $workflow,
+                $subjectType,
+                $subject,
+                $action,
+                $mailType,
+                $mailPath,
+                $recipients
+            );
+            $event = $this->eventDispatcher->dispatch($event, WorkflowEvents::PRE_NOTIFICATION_SENDING);
+
+            $recipients = $event->getRecipients();
+
             if (!count($recipients)) {
                 return;
             }
