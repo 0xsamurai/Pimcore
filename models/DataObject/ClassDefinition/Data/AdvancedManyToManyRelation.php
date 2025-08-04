@@ -387,9 +387,16 @@ class AdvancedManyToManyRelation extends ManyToManyRelation implements IdRewrite
 
     public function getDataForGrid(?array $data, ?Concrete $object = null, array $params = []): ?array
     {
-        $ret = $this->getDataForEditmode($data, $object, $params);
+        $gridData = $this->getDataForEditmode($data, $object, $params);
 
-        return is_array($ret) ? $ret : null;
+        if (!empty($gridData)) {
+            foreach ($gridData as &$relatedElementData) {
+                $relatedElementData['path'] = $this->getNicePath($relatedElementData, $object, $params);
+            }
+            unset($relatedElementData);
+        }
+
+        return $gridData;
     }
 
     /**
